@@ -177,6 +177,27 @@ if [[ "$SELECTIVE" -eq 0 ]]; then
   rm -f "$BUILD"/calfnxt-*.resources.stamp
 fi
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "error: node not found (needed to rebuild the UI; Node.js >= 20.19.0)" >&2
+  exit 1
+fi
+NODE_VERSION="$(node -p 'process.versions.node')"
+if [[ "$(printf '%s\n' "20.19.0" "$NODE_VERSION" | sort -V | head -n1)" != "20.19.0" ]]; then
+  echo "error: Node.js >= 20.19.0 required to rebuild the UI (found ${NODE_VERSION})" >&2
+  echo "  Debian 12 / Ubuntu 24.04 distro packages ship Node 18." >&2
+  echo "  Install a newer Node.js, or build from the release ui-dist tarball." >&2
+  exit 1
+fi
+
+if [[ ! -f "$UI_DIR/node_modules/vite/bin/vite.js" ]]; then
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "error: npm not found (needed to install UI dependencies)" >&2
+    exit 1
+  fi
+  echo "==> npm ci (ui)"
+  (cd "$UI_DIR" && npm ci)
+fi
+
 echo "==> rebuild SPA pack(s) (-j UI sequential Vite)"
 (
   cd "$UI_DIR"

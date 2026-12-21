@@ -136,7 +136,7 @@ Target: **Linux + X11** (the editor forces the GDK X11 backend for host embeddin
 | **GCC or Clang** (C++17) | Compile                                                                                                                                                           |
 | **pkg-config**           | Find GTK / WebKit                                                                                                                                                 |
 | **Python 3**             | Parameter codegen                                                                                                                                                 |
-| **Node.js** + **npm**    | Only to **rebuild** the React SPA from `ui/src`. Not needed to run or to compile plugins if you unpack the release ui-dist tarball (`CALFNXT_USE_PREBUILT_UI=ON`) |
+| **Node.js** ≥ 20.19 + **npm** | Only to **rebuild** the React SPA from `ui/src`. Not needed to run or to compile plugins if you unpack the release ui-dist tarball (`CALFNXT_USE_PREBUILT_UI=ON`) |
 
 Optional: **Ninja**.
 
@@ -168,6 +168,20 @@ sudo apt install --no-install-recommends \
 sudo apt install --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
 ```
 
+UI rebuild needs **Node.js ≥ 20.19**. Distro packages:
+
+| Release | Distro `nodejs` | UI rebuild from `apt` |
+| ------- | --------------- | --------------------- |
+| Debian 13 | 20.19 | yes |
+| Ubuntu 26.04 | 22.x | yes |
+| Debian 12 | 18.20 | no — Node 18 is too old |
+| Ubuntu 24.04 | 18.19 | no — Node 18 is too old |
+| Ubuntu 22.04 | 12.22 | no — also CMake 3.22 &lt; 3.25 |
+
+On Debian 12 / Ubuntu 24.04 either install a newer Node.js (NodeSource, nvm, …)
+or skip Node and use the [prebuilt UI tarball](#packaging--offline-ui).
+`cmake` ≥ 3.25 is already in Debian 12.
+
 Host for testing (e.g. **Carla**, Ardour) is not required to compile.
 Omit `nodejs` / `npm` if you unpack the [prebuilt UI tarball](#packaging--offline-ui).
 
@@ -189,10 +203,12 @@ tarball (`-DCALFNXT_USE_PREBUILT_UI=ON`). See
 [npm is not required to run or build](#npm-is-not-required-to-run-or-build).
 
 **Rebuild the SPA from TypeScript** (UI source changes, HMR, a new ui-dist):
-CMake runs `npm ci` in `ui/` when `node_modules` is missing, otherwise
-`npm run build` only (lockfile, not a shopping list). Manual: `cd ui && npm ci`.
-Stack: React, Vite, TypeScript, Sass, `@deutschesoft/aux-widgets`, `awml`,
-`use-aux-widgets`.
+needs Node.js ≥ 20.19. CMake and `./tools/install-user-vst3.sh` run `npm ci`
+in `ui/` when the locked Vite install is missing, otherwise `npm run build`
+only (lockfile, not a shopping list). Manual: `cd ui && npm ci`.
+Parameter models in `ui/src/generated/` are produced by CMake codegen, not by
+npm; a UI build before that step fails. Stack: React, Vite, TypeScript, Sass,
+`@deutschesoft/aux-widgets`, `awml`, `use-aux-widgets`.
 
 ### Packaging / offline UI
 

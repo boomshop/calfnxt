@@ -1,5 +1,9 @@
 # Shared React UI build (SPA → ui/dist; each VST3 embeds only its plugin pack)
 find_program(NPM_EXECUTABLE npm)
+find_program(NODE_EXECUTABLE node)
+
+# UI rebuild needs Node that can run the locked Sass/Vite toolchain.
+set(CALFNXT_MIN_NODE_VERSION "20.19.0")
 
 option(CALFNXT_USE_PREBUILT_UI
   "Use existing ui/dist (skip npm). For distro builds with a ui-dist source tarball."
@@ -39,13 +43,37 @@ if(CALFNXT_USE_PREBUILT_UI)
   add_custom_target(calfnxt_web_ui)
   message(STATUS "calfnxt: using prebuilt UI from ${CALFNXT_UI_DIST}")
 elseif(NPM_EXECUTABLE)
-  # Offline-friendly: if node_modules is already present (vendored or prior
-  # install), only run the Vite build — no registry access.
-  if(EXISTS "${CMAKE_SOURCE_DIR}/ui/node_modules")
+  if(NOT NODE_EXECUTABLE)
+    message(FATAL_ERROR
+      "npm found but node not found. Install Node.js >= ${CALFNXT_MIN_NODE_VERSION}.")
+  endif()
+  execute_process(
+    COMMAND "${NODE_EXECUTABLE}" -p "process.versions.node"
+    OUTPUT_VARIABLE _calfnxt_node_version
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _calfnxt_node_version_rc
+  )
+  if(NOT _calfnxt_node_version_rc EQUAL 0 OR _calfnxt_node_version STREQUAL "")
+    message(FATAL_ERROR "Failed to read Node.js version from ${NODE_EXECUTABLE}.")
+  endif()
+  if(_calfnxt_node_version VERSION_LESS CALFNXT_MIN_NODE_VERSION)
+    message(FATAL_ERROR
+      "Node.js >= ${CALFNXT_MIN_NODE_VERSION} required to rebuild the UI "
+      "(found ${_calfnxt_node_version}).\n"
+      "  Debian 12 / Ubuntu 24.04 distro packages ship Node 18.\n"
+      "  Install a newer Node.js, or unpack calfnxt-*-ui-dist.tar.xz and\n"
+      "  reconfigure with -DCALFNXT_USE_PREBUILT_UI=ON.")
+  endif()
+  message(STATUS "calfnxt: Node.js ${_calfnxt_node_version} (UI rebuild)")
+
+  # Offline-friendly: if the locked Vite install is already present, only run
+  # the Vite build — no registry access. An empty/partial node_modules dir
+  # must not skip npm ci.
+  if(EXISTS "${CMAKE_SOURCE_DIR}/ui/node_modules/vite/bin/vite.js")
     set(_calfnxt_ui_npm_cmds
       COMMAND ${NPM_EXECUTABLE} run build
     )
-    set(_calfnxt_ui_npm_comment "Build shared React UI → ui/dist (npm run build, existing node_modules)")
+    set(_calfnxt_ui_npm_comment "Build shared React UI → ui/dist (npm run build, existing Vite install)")
   else()
     set(_calfnxt_ui_npm_cmds
       COMMAND ${NPM_EXECUTABLE} ci

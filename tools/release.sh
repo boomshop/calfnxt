@@ -128,6 +128,15 @@ if ! command -v npm >/dev/null 2>&1; then
   echo "error: npm not found (needed to build ui/dist)" >&2
   exit 1
 fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "error: node not found (needed to build ui/dist; Node.js >= 20.19.0)" >&2
+  exit 1
+fi
+NODE_VERSION="$(node -p 'process.versions.node')"
+if [[ "$(printf '%s\n' "20.19.0" "$NODE_VERSION" | sort -V | head -n1)" != "20.19.0" ]]; then
+  echo "error: Node.js >= 20.19.0 required to build ui/dist (found ${NODE_VERSION})" >&2
+  exit 1
+fi
 
 if [[ "$NO_PUSH" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
   if ! command -v gh >/dev/null 2>&1; then
