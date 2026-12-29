@@ -518,7 +518,7 @@ void ImpulsePlugin::rebuildPreparedLocked()
   const int bins = std::clamp(waveBins_.load(std::memory_order_relaxed), 48, kMaxWaveBins);
   /* Seqlock publish (dataMutex_ is held against other writers; the UI reader
    * never locks). irEnvelopeDb fills every bin. */
-  waveSeq_.fetch_add(1, std::memory_order_release); // odd: write in progress
+  waveSeq_.fetch_add(1, std::memory_order_acq_rel); // odd: write in progress
   waveDbSize_ = bins;
   Dsp::irEnvelopeDb(displayIr_, waveDb_, bins);
   waveSeq_.fetch_add(1, std::memory_order_release); // even: stable
@@ -790,6 +790,7 @@ int ImpulsePlugin::takeIrWaveform(float* out, int maxOut)
     }
     out[1] = origMs;
     out[2] = used;
+    std::atomic_thread_fence(std::memory_order_acquire);
     const uint32_t s1 = waveSeq_.load(std::memory_order_acquire);
     if (s0 == s1)
     {
@@ -808,7 +809,7 @@ void ImpulsePlugin::configureVizBins(const char* id, int bins)
   if (waveBins_.exchange(bins) == bins)
     return;
   std::lock_guard<std::mutex> lock(dataMutex_);
-  waveSeq_.fetch_add(1, std::memory_order_release); // odd: write in progress
+  waveSeq_.fetch_add(1, std::memory_order_acq_rel); // odd: write in progress
   waveDbSize_ = bins;
   Dsp::irEnvelopeDb(displayIr_, waveDb_, bins); // fills dbMin when no IR
   waveSeq_.fetch_add(1, std::memory_order_release); // even: stable
@@ -1103,7 +1104,7 @@ tresult PLUGIN_API ImpulsePlugin::setState(IBStream* state)
       preparedIr_ = {};
       displayIr_ = {};
       haveIr_ = false;
-      waveSeq_.fetch_add(1, std::memory_order_release); // odd: write in progress
+      waveSeq_.fetch_add(1, std::memory_order_acq_rel); // odd: write in progress
       waveDbSize_ = 0;
       waveSeq_.fetch_add(1, std::memory_order_release); // even: stable
       origLengthMs_.store(0.f, std::memory_order_relaxed);
